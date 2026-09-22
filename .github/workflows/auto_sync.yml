@@ -1,0 +1,114 @@
+name: Auto Sync & Build Upstream
+
+on:
+  schedule:
+    - cron: '0 4 * * *' # Run daily at 04:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-build:
+    name: Check Upstream & Build
+    runs-on: windows-latest
+    steps:
+      - name: Checkout DigiByte Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Check for New Upstream Version
+        id: check_upstream
+        shell: pwsh
+        run: |
+          $upstreamApi = "https://api.github.com/repos/madoiscool/BetterSteamTools/releases/latest"
+          try {
+            $resp = Invoke-RestMethod -Uri $upstreamApi -Headers @{ "User-Agent" = "DigiByte-Sync" }
+            $latestTag = $resp.tag_name
+            Write-Host "Latest Upstream Version: $latestTag"
+          } catch {
+            Write-Host "Failed to query GitHub API: $_"
+            $latestTag = ""
+          }
+
+          if ([string]::IsNullOrWhiteSpace($latestTag)) {
+            Write-Host "Could not determine latest upstream tag. Exiting."
+            echo "has_new=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+
+          # Check if tag already exists in our repo
+          $tagExists = git tag -l $latestTag
+          if ($tagExists) {
+            Write-Host "Version $latestTag is already built and up-to-date in DigiByte."
+            echo "has_new=false" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host "Found NEW upstream version: $latestTag! Proceeding to auto-sync..."
+            echo "has_new=true" >> $env:GITHUB_OUTPUT
+            echo "version=$latestTag" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Fetch and Rebrand New Upstream
+        if: steps.check_upstream.outputs.has_new == 'true'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.check_upstream.outputs.version }}"
+          Write-Host "Fetching upstream version $ver ..."
+          
+          # Clone upstream code to temporary folder
+          git clone --recurse-submodules --branch $ver https://github.com/madoiscool/BetterSteamTools.git upstream_temp
+          
+          # Copy src files over
+          Copy-Item -Path "upstream_temp/src/*" -Destination "src/" -Recurse -Force
+          Remove-Item -Recurse -Force upstream_temp
+          
+          # Run Rebrander Script
+          python tools/rebrand.py .
+
+      - name: Setup MSVC Environment
+        if: steps.check_upstream.outputs.has_new == 'true'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure CMake
+        if: steps.check_upstream.outputs.has_new == 'true'
+        run: cmake -S src -B build -G "Ninja Multi-Config" -DDIGIBYTE_VERSION="${{ steps.check_upstream.outputs.version }}" -DOPENSTEAMTOOL_VERSION="${{ steps.check_upstream.outputs.version }}"
+
+      - name: Build Release
+        if: steps.check_upstream.outputs.has_new == 'true'
+        run: cmake --build build --config Release
+
+      - name: Package Release
+        if: steps.check_upstream.outputs.has_new == 'true'
+        run: 7z a DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip ".\build\Release\*" -mx5
+
+      - name: Commit & Tag Updated Source
+        if: steps.check_upstream.outputs.has_new == 'true'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.check_upstream.outputs.version }}"
+          git config user.name "DigiByte Bot"
+          git config user.email "bot@thedigibyte.local"
+          git add -A
+          git commit -m "chore(sync): auto-sync and rebrand BetterSteamTools $ver"
+          git tag $ver
+          git push origin main --tags
+
+      - name: Create GitHub Release
+        if: steps.check_upstream.outputs.has_new == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.check_upstream.outputs.version }}
+          name: DigiByte ${{ steps.check_upstream.outputs.version }}
+          body: |
+            ## Automated DigiByte Build (${{ steps.check_upstream.outputs.version }})
+            
+            This release was automatically synced from upstream BetterSteamTools, rebranded to **DigiByte**, with auto-updater & telemetry removed.
+            
+            ### Installation:
+            1. Download `DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip`.
+            2. Extract `dwmapi.dll`, `xinput1_4.dll`, and `DigiByte.dll` into your Steam directory.
+            3. Place Lua scripts into `%APPDATA%\diby` or `Steam\config\diby`.
+          files: |
+            DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip
