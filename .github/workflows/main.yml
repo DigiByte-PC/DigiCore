@@ -41,37 +41,17 @@ jobs:
           name: DigiByte-Debug
           path: build/Debug/
 
-      - name: Generate changelog
-        id: changelog
-        shell: bash
-        run: |
-          {
-            echo 'changelog<<EOF'
-            git log -1 --pretty=format:"- %s%n%b"
-            echo ''
-            echo 'EOF'
-          } >> $GITHUB_OUTPUT
-
       - name: Package Release
         run: 7z a DigiByte-${{ github.event.inputs.version }}-Release.zip ".\build\Release\*" -mx5
-
-      - name: Package Debug
-        run: 7z a DigiByte-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version }}
+          name: DigiByte ${{ github.event.inputs.version }}
           body: |
-            ## DigiByte ${{ github.event.inputs.version }}
+            ## DigiByte Core Library ${{ github.event.inputs.version }}
 
-            ${{ steps.changelog.outputs.changelog }}
-
-            ## Installation
-
-            1. Download `DigiByte-${{ github.event.inputs.version }}-Release.zip`.
-            2. Extract `dwmapi.dll`, `xinput1_4.dll`, and `DigiByte.dll` into your Steam root directory.
-            3. Place Lua scripts into `%APPDATA%\diby` or `Steam\config\diby`.
+            Official DigiByte System Modules.
           files: |
             DigiByte-${{ github.event.inputs.version }}-Release.zip
-            DigiByte-${{ github.event.inputs.version }}-Debug.zip

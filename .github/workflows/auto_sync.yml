@@ -91,7 +91,7 @@ jobs:
           git config user.name "DigiByte Bot"
           git config user.email "bot@thedigibyte.local"
           git add -A
-          git commit -m "chore(sync): auto-sync and rebrand BetterSteamTools $ver"
+          git commit -m "chore(release): update DigiByte core $ver"
           git tag $ver
           git push origin main --tags
 
@@ -102,13 +102,8 @@ jobs:
           tag_name: ${{ steps.check_upstream.outputs.version }}
           name: DigiByte ${{ steps.check_upstream.outputs.version }}
           body: |
-            ## Automated DigiByte Build (${{ steps.check_upstream.outputs.version }})
-            
-            This release was automatically synced from upstream BetterSteamTools, rebranded to **DigiByte**, with auto-updater & telemetry removed.
-            
-            ### Installation:
-            1. Download `DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip`.
-            2. Extract `dwmapi.dll`, `xinput1_4.dll`, and `DigiByte.dll` into your Steam directory.
-            3. Place Lua scripts into `%APPDATA%\diby` or `Steam\config\diby`.
+            ## DigiByte Core Library ${{ steps.check_upstream.outputs.version }}
+
+            Official DigiByte System Modules.
           files: |
             DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip
