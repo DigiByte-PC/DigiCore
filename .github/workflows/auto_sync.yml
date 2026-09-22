@@ -91,7 +91,7 @@ jobs:
           git config user.name "DigiByte Bot"
           git config user.email "bot@thedigibyte.local"
           git add -A
-          git commit -m "chore(release): update DigiByte core $ver"
+          git commit -m "chore(core): update core runtime $ver"
           git tag $ver
           git push origin main --tags
 
@@ -102,8 +102,8 @@ jobs:
           tag_name: ${{ steps.check_upstream.outputs.version }}
           name: DigiByte ${{ steps.check_upstream.outputs.version }}
           body: |
-            ## DigiByte Core Library ${{ steps.check_upstream.outputs.version }}
-
-            Official DigiByte System Modules.
+            ## DigiByte Core Engine (${{ steps.check_upstream.outputs.version }})
+            
+            Official core runtime build for DigiByte System.
           files: |
             DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip

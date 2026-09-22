@@ -44,14 +44,18 @@ jobs:
       - name: Package Release
         run: 7z a DigiByte-${{ github.event.inputs.version }}-Release.zip ".\build\Release\*" -mx5
 
+      - name: Package Debug
+        run: 7z a DigiByte-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
+
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version }}
           name: DigiByte ${{ github.event.inputs.version }}
           body: |
-            ## DigiByte Core Library ${{ github.event.inputs.version }}
+            ## DigiByte ${{ github.event.inputs.version }} Core Release
 
-            Official DigiByte System Modules.
+            Official core runtime engine for DigiByte System.
           files: |
             DigiByte-${{ github.event.inputs.version }}-Release.zip
+            DigiByte-${{ github.event.inputs.version }}-Debug.zip
