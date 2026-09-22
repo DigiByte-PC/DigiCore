@@ -1,5 +1,6 @@
-name: Build DigiByte
-run-name: ${{ github.event.inputs.version }} Build
+name: Build DigiCore & Release
+
+run-name: Build & Release ${{ github.event.inputs.version }} to TheDigiByte/DigiCore
 
 on:
   workflow_dispatch:
@@ -14,48 +15,72 @@ permissions:
 
 jobs:
   build:
+    name: Build DigiCore Windows Binaries
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Setup MSVC Compiler
+        uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Configure
+      - name: Configure CMake
         run: cmake -S src -B build -G "Ninja Multi-Config" -DDIGIBYTE_VERSION="${{ github.event.inputs.version }}" -DOPENSTEAMTOOL_VERSION="${{ github.event.inputs.version }}"
 
-      - name: Build Release
+      - name: Build Release DLLs
         run: cmake --build build --config Release
 
-      - name: Build Debug
+      - name: Build Debug DLLs
         run: cmake --build build --config Debug
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v4
         with:
           name: DigiByte-Release
           path: build/Release/
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Debug Artifacts
+        uses: actions/upload-artifact@v4
         with:
           name: DigiByte-Debug
           path: build/Debug/
 
-      - name: Package Release
+      - name: Package Release ZIP
         run: 7z a DigiByte-${{ github.event.inputs.version }}-Release.zip ".\build\Release\*" -mx5
 
-      - name: Package Debug
+      - name: Package Debug ZIP
         run: 7z a DigiByte-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
 
-      - name: Create Release
+      - name: Check MAIN_ACC_TOKEN Secret
+        shell: bash
+        env:
+          TOKEN_VAL: ${{ secrets.MAIN_ACC_TOKEN }}
+        run: |
+          if [ -z "$TOKEN_VAL" ]; then
+            echo "::error::[ERROR] MAIN_ACC_TOKEN is not found or empty in repository secrets!"
+            echo "Please make sure MAIN_ACC_TOKEN exists in: https://github.com/DigiByte-PC/DigiCore/settings/secrets/actions"
+            exit 1
+          fi
+
+      - name: Create Release in Main Account (TheDigiByte/DigiCore)
         uses: softprops/action-gh-release@v2
         with:
+          repository: "TheDigiByte/DigiCore"
+          token: ${{ secrets.MAIN_ACC_TOKEN }}
           tag_name: ${{ github.event.inputs.version }}
           name: DigiByte ${{ github.event.inputs.version }}
           body: |
-            ## DigiByte ${{ github.event.inputs.version }} Core Release
+            ## ⚙️ DigiByte Core Release (${{ github.event.inputs.version }})
 
-            Official core runtime engine for DigiByte System.
+            Official core runtime engine and Steam integration binaries for DigiByte System.
+
+            ### 📦 Included Files
+            - `DigiByte-${{ github.event.inputs.version }}-Release.zip`: Optimized production build (`DigiByte.dll`, `dwmapi.dll`)
+            - `DigiByte-${{ github.event.inputs.version }}-Debug.zip`: Debugging symbols and build
           files: |
             DigiByte-${{ github.event.inputs.version }}-Release.zip
             DigiByte-${{ github.event.inputs.version }}-Debug.zip
+          draft: false
+          prerelease: false
