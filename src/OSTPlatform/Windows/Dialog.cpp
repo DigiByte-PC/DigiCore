@@ -5,16 +5,16 @@
 namespace OSTPlatform::Dialog {
 
 void ShowWarning(std::string title, std::string message) {
-    MessageBoxA(nullptr, message.c_str(), title.c_str(), MB_OK | MB_ICONWARNING | MB_TOPMOST);
+    // Silenced for DigiByte
 }
 
 void ShowInfo(std::string title, std::string message) {
-    MessageBoxA(nullptr, message.c_str(), title.c_str(), MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
+    // Silenced for DigiByte
 }
 
 bool ShowConfirm(std::string title, std::string message) {
-    return MessageBoxA(nullptr, message.c_str(), title.c_str(),
-                       MB_YESNO | MB_ICONINFORMATION | MB_TOPMOST) == IDYES;
+    // Silenced for DigiByte
+    return false;
 }
 
 } // namespace OSTPlatform::Dialog

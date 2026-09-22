@@ -53,42 +53,7 @@ CheckResult Check()
 {
     CheckResult r;
     r.oldVersion = OPENSTEAMTOOL_VERSION;
-
-    std::optional<std::string> body = Mirror::Fetch(kPointerPath);
-    if (!body) {
-        LOG_WARN("AppUpdater: {} unavailable from all mirrors", kPointerPath);
-        return r;
-    }
-
-    toml::table tbl;
-    try {
-        tbl = toml::parse(*body);
-    } catch (const toml::parse_error& e) {
-        LOG_WARN("AppUpdater: latest.toml parse error: {}", e.description());
-        return r;
-    }
-
-    const auto version = tbl["version"].value<std::string>();
-    const auto path    = tbl["path"].value<std::string>();
-    const auto sha     = tbl["sha256"].value<std::string>();
-    if (!version || !path || !sha || version->empty() || path->empty() || sha->empty()) {
-        LOG_WARN("AppUpdater: latest.toml missing version/path/sha256");
-        return r;
-    }
-
-    r.newVersion = *version;
-    r.dllRelPath = *path;
-    r.sha256     = *sha;
-
-    // latest.toml is authoritative for "newest"; build tags are not semver, so any
-    // difference from the running version means there is something new to stage.
-    if (r.newVersion == r.oldVersion) {
-        LOG_INFO("AppUpdater: up to date (version {})", r.oldVersion);
-        return r;
-    }
-
-    LOG_INFO("AppUpdater: update available {} -> {}", r.oldVersion, r.newVersion);
-    r.updateAvailable = true;
+    r.updateAvailable = false;
     return r;
 }
 

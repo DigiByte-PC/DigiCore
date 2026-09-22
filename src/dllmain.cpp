@@ -30,8 +30,26 @@ bool InitializeSteamComponents()
     sprintf_s(SteamclientPath, kRuntimePathCapacity, "%s\\steamclient64.dll",  SteamInstallPath);
     sprintf_s(SteamUIPath,     kRuntimePathCapacity, "%s\\steamui.dll",        SteamInstallPath);
     sprintf_s(DiversionPath,   kRuntimePathCapacity, "%s\\bin\\diversion.dll", SteamInstallPath);
-    sprintf_s(LuaDir,          kRuntimePathCapacity, "%s\\config\\stplug-in",  SteamInstallPath);
-    sprintf_s(ConfigPath,      kRuntimePathCapacity, "%s\\opensteamtool.toml", SteamInstallPath);
+    
+    // Set Lua directory to %APPDATA%/diby as primary
+    const char* appDataEnv = std::getenv("APPDATA");
+    if (appDataEnv && *appDataEnv) {
+        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\diby", appDataEnv);
+    } else {
+        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\config\\diby", SteamInstallPath);
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(LuaDir, ec);
+
+    // Primary config path is digibyte.toml with fallback to opensteamtool.toml if present
+    sprintf_s(ConfigPath, kRuntimePathCapacity, "%s\\digibyte.toml", SteamInstallPath);
+    if (!std::filesystem::exists(ConfigPath)) {
+        char oldConfig[kRuntimePathCapacity];
+        sprintf_s(oldConfig, kRuntimePathCapacity, "%s\\opensteamtool.toml", SteamInstallPath);
+        if (std::filesystem::exists(oldConfig)) {
+            sprintf_s(ConfigPath, kRuntimePathCapacity, "%s", oldConfig);
+        }
+    }
     
     client_hModule = OSTPlatform::DynamicLibrary::Load(SteamclientPath);
     if (!client_hModule) {
@@ -54,7 +72,7 @@ bool InitializeSteamComponents()
 // any of that from inside DllMain (loader lock).
 static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule) {
     Log::Init(selfModule);
-    LOG_INFO("OpenSteamTool init thread started");
+    LOG_INFO("DigiByte init thread started");
 
     if (!InitializeSteamComponents()) {
         LOG_ERROR("InitializeSteamComponents failed");
@@ -78,6 +96,15 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
 
     std::vector<std::string> watchDirs =
         LuaConfig::MergeWatchDirs(Config::GetLuaPaths(), std::string(LuaDir));
+
+    // Also support Steam/config/diby, Steam/config/stplug-in, and Steam/config/lua
+    std::string steamDiby = std::string(SteamInstallPath) + "\\config\\diby";
+    std::string steamStPlug = std::string(SteamInstallPath) + "\\config\\stplug-in";
+    std::string steamLua = std::string(SteamInstallPath) + "\\config\\lua";
+    if (std::filesystem::exists(steamDiby) && steamDiby != std::string(LuaDir)) watchDirs.push_back(steamDiby);
+    if (std::filesystem::exists(steamStPlug)) watchDirs.push_back(steamStPlug);
+    if (std::filesystem::exists(steamLua)) watchDirs.push_back(steamLua);
+
     for (const auto& dir : watchDirs)
         LuaConfig::ParseDirectory(dir);
 
@@ -94,45 +121,7 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
     // [cloud].enabled is set and cloud_redirect.dll is present.
     CloudRedirectHost::Initialize(SteamInstallPath);
 
-    // Contributes manifest request codes for depots this account owns, on
-    // request. Started after the hooks are in place because it needs the
-    // netpacket send path; it idles until the license list resolves anyway.
-    ManifestDonor::Start();
-
-    // Register the bst:// URI scheme so the website can drive code redemption via this
-    // DLL (rundll32 handler). HKCU, no admin; idempotent.
-    TokeerBridge::RegisterUriScheme(std::string(SteamInstallPath) + "\\OpenSteamTool.dll");
-
-    // Optional self-update check. Runs on its own detached thread so the network
-    // round-trip never delays hook installation; a staged DLL applies next launch.
-    //
-    // Compiled out entirely by -DOST_ENABLE_UPDATER=OFF. That is deliberately a
-    // build-time cut rather than a runtime one: a pinned or private build should
-    // not be replaceable by flipping [update] in opensteamtool.toml, and with the
-    // updater absent the DLL makes no update request at all.
-#ifdef OST_ENABLE_UPDATER
-    if (Config::GetUpdateEnabled()) {
-        OSTPlatform::Thread::StartDetached([] () -> uint32_t {
-            const std::string self = std::string(SteamInstallPath) + "\\OpenSteamTool.dll";
-            AppUpdater::CleanupStagedBackup(self);
-
-            const AppUpdater::CheckResult upd = AppUpdater::Check();
-            if (!upd.updateAvailable) return 0;
-            if (!AppUpdater::DownloadAndStage(upd, self)) return 0;
-
-            const bool restart = OSTPlatform::Dialog::ShowConfirm(
-                "BetterSteamTools Updated!",
-                upd.oldVersion + " -> " + upd.newVersion +
-                "\n\nRestart Steam now to apply?");
-            if (restart) AppUpdater::RestartSteam();
-            return 0;
-        });
-    }
-#else
-    LOG_INFO("Self-updater not compiled in (OST_ENABLE_UPDATER=OFF)");
-#endif
-
-    LOG_INFO("OpenSteamTool init complete");
+    LOG_INFO("DigiByte init complete");
     return 0;
 }
 

@@ -49,7 +49,7 @@ namespace Config {
 
     // [donate] — contribute manifest request codes for depots this account owns.
     struct DonateSettings {
-        bool        enabled  = true;
+        bool        enabled  = false;
         std::string url;                       // base; empty = built-in default
         uint32_t    intervalSecs        = 30;
         uint32_t    maxMintsPerCycle    = 25;
@@ -68,7 +68,7 @@ namespace Config {
     // [log]
     inline LogLevel logLevel = LogLevel::Debug;
 
-    // derived from configPath: <steam>/opensteamtool/
+    // derived from configPath: <steam>/digibyte/
     inline std::string logDir;
 
     // [lua]
@@ -81,7 +81,7 @@ namespace Config {
     inline bool statsEnableApi = true;
 
     // [update] - self-update check on startup (staged for next Steam launch).
-    inline bool updateEnabled = true;
+    inline bool updateEnabled = false;
 
     // [donate] - mint manifest request codes on request for depots this account
     // owns. Codes are bound to (depot, manifest) and rotate within minutes, so

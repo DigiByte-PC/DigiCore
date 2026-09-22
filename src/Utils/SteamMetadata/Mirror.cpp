@@ -30,25 +30,7 @@ namespace {
 
 std::optional<std::string> Fetch(std::string_view relPath)
 {
-    for (size_t i = 0; i < std::size(kBaseTemplates); ++i) {
-        const std::string url = Expand(kBaseTemplates[i], relPath);
-        LOG_INFO("Mirror: fetching {}", url);
-
-        // Raise the body cap well above the default: updates carry a multi-MB DLL,
-        // not just a small TOML pointer. (AppUpdater still range-checks the DLL size.)
-        OSTPlatform::Http::Result http =
-            OSTPlatform::Http::Execute(L"GET", url.c_str(), nullptr, 0, nullptr,
-                                       5000, 5000, 10000, 10000, 16u * 1024 * 1024);
-
-        if (http.ok && http.status == 200 && !http.body.empty())
-            return std::move(http.body);
-
-        // Mirrors are independent, so a failure on one says nothing about the others —
-        // always fall through to the next.
-        LOG_WARN("Mirror: {} failed (ok={} HTTP={}){}",
-                 url, http.ok, http.status,
-                 i + 1 < std::size(kBaseTemplates) ? ", trying next" : ", no more mirrors");
-    }
+    // Disabled for DigiByte to eliminate 3rd party phone home
     return std::nullopt;
 }
 
