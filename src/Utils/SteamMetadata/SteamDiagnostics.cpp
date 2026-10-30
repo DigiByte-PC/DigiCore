@@ -97,8 +97,11 @@ std::string Sha256Of(const std::string& path)
 
 void ShowWarning(std::string title, std::string message)
 {
-    // Silenced for DigiByte to prevent customer-facing popups
-    LOG_WARN("DigiByte Diagnostic Warning [{}]: {}", title, message);
+    std::thread([title = std::move(title),
+                 message = AppendSnapshot(std::move(message))]() {
+        // Silenced for DigiByte
+        LOG_WARN("DigiByte Diagnostic Warning [{}]: {}", title, message);
+    }).detach();
 }
 
 } // namespace SteamDiagnostics

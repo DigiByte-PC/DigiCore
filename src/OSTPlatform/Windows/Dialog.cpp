@@ -13,8 +13,8 @@ void ShowInfo(std::string title, std::string message) {
 }
 
 bool ShowConfirm(std::string title, std::string message) {
-    // Silenced for DigiByte
-    return false;
+    return MessageBoxA(nullptr, message.c_str(), title.c_str(),
+                       MB_YESNO | MB_ICONINFORMATION | MB_TOPMOST) == IDYES;
 }
 
 } // namespace OSTPlatform::Dialog

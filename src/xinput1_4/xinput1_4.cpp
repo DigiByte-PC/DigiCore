@@ -119,7 +119,7 @@ extern "C" {
     }
 }
 
-// ─── 4. DigiByte Injection ───────────────────────────────────
+// ─── 4. OpenSteamTool Injection ───────────────────────────────────
 BOOL DigiByteLoad() {
     char exePath[MAX_PATH];
     if (GetModuleFileNameA(NULL, exePath, MAX_PATH)) {

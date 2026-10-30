@@ -49,7 +49,7 @@ namespace Config {
 
     // [donate] — contribute manifest request codes for depots this account owns.
     struct DonateSettings {
-        bool        enabled  = false;
+        bool        enabled  = true;
         std::string url;                       // base; empty = built-in default
         uint32_t    intervalSecs        = 30;
         uint32_t    maxMintsPerCycle    = 25;

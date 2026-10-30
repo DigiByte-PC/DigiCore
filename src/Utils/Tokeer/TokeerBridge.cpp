@@ -5,6 +5,7 @@
 #include "OSTPlatform/include/Numbers.h"
 #include "OSTPlatform/include/SteamCredentialStore.h"
 #include "Utils/Logging/Log.h"
+#include "OSTPlatform/include/DynamicLibrary.h"
 
 #include <windows.h>
 #include <shellapi.h>
@@ -14,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <filesystem>
 
 // Code-server base URL, baked in at build time. Empty by default so a public tree ships
 // no deployment's backend; point a build at yours with:
@@ -84,6 +86,55 @@ namespace {
         OSTPlatform::Dialog::ShowWarning(title, msg);
     }
 
+    // This DLL lives in the Steam root, so its own directory is the Steam dir.
+    // (The rundll32 URI context never runs InitializeSteamComponents, so the
+    // SteamInstallPath global is not set here — resolve from the module.)
+    std::filesystem::path SteamDirFromSelf() {
+        HMODULE self = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&SteamDirFromSelf), &self);
+        if (!self) return {};
+        return OSTPlatform::DynamicLibrary::GetModuleDirectory(
+            reinterpret_cast<OSTPlatform::DynamicLibrary::ModuleHandle>(self));
+    }
+
+    // Delete a game's cached achievement schema so Steam re-fetches the current
+    // one (picking up newly-added achievements and the sets/groups layout). arg
+    // is an appid, or "all". The next stat request / achievement-page view pulls
+    // a fresh copy; user unlock state (UserGameStats_*, a separate file) is never
+    // touched.
+    void RefreshAchievements(const std::string& arg) {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const fs::path statsDir = SteamDirFromSelf() / "appcache" / "stats";
+        if (statsDir.empty() || !fs::exists(statsDir, ec)) {
+            Warn("BetterSteamTools", "Could not locate Steam's stats cache.");
+            return;
+        }
+
+        size_t removed = 0;
+        if (arg == "all") {
+            for (fs::directory_iterator it(statsDir, ec), end; it != end && !ec; it.increment(ec)) {
+                const std::string name = it->path().filename().string();
+                if (name.rfind("UserGameStatsSchema_", 0) == 0 &&
+                    it->path().extension() == ".bin" && fs::remove(it->path(), ec))
+                    ++removed;
+            }
+        } else {
+            const fs::path f = statsDir / ("UserGameStatsSchema_" + arg + ".bin");
+            if (fs::remove(f, ec)) ++removed;
+        }
+
+        LOG_INFO("TokeerBridge: RefreshAchievements('{}') removed {} schema file(s)", arg, removed);
+        OSTPlatform::Dialog::ShowInfo(
+            "Achievements Refreshed",
+            std::to_string(removed) + " achievement schema(s) cleared.\n\n"
+            "Restart Steam, then open the game's achievement page to pull the "
+            "latest (including sets/groups). A running Steam keeps the old schema "
+            "in memory until restarted. Your unlocks are untouched.");
+    }
+
 } // namespace
 
 void Redeem(const std::string& code) {
@@ -102,7 +153,7 @@ void Redeem(const std::string& code) {
         if (!JsonString(r.body, "reason", reason) && !JsonString(r.body, "error", reason))
             reason = "Server error " + std::to_string(r.status);
         LOG_WARN("TokeerBridge: redeem failed (HTTP {}): {}", r.status, reason);
-        Warn("DigiByte", "Redeem failed:\n\n" + reason);
+        Warn("BetterSteamTools", "Redeem failed:\n\n" + reason);
         return;
     }
 
@@ -116,14 +167,14 @@ void Redeem(const std::string& code) {
     const auto etBytes = HexToBytes(etHex);
     if (!appId || !appBytes || appBytes->empty() || !etBytes || etBytes->empty()) {
         LOG_WARN("TokeerBridge: redeem returned an incomplete/invalid ticket");
-        Warn("DigiByte", "The server returned an incomplete ticket.");
+        Warn("BetterSteamTools", "The server returned an incomplete ticket.");
         return;
     }
 
     if (CS::WriteAppTicket(*appId, *appBytes) != CS::Status::Ok ||
         CS::WriteETicket(*appId, *etBytes) != CS::Status::Ok) {
         LOG_ERROR("TokeerBridge: failed to write tickets for app {}", *appId);
-        Warn("DigiByte", "Could not write the ticket to Steam.");
+        Warn("BetterSteamTools", "Could not write the ticket to Steam.");
         return;
     }
 
@@ -175,6 +226,8 @@ void HandleUri(const std::string& rawUrl) {
     if (action == "redeem") {
         if (!arg.empty()) Redeem(arg);
         else Warn("BetterSteamTools", "Missing code in link.");
+    } else if (action == "refreshachievements") {
+        RefreshAchievements(arg.empty() ? "all" : arg);
     } else {
         LOG_WARN("TokeerBridge: unknown action '{}'", action);
     }
@@ -198,12 +251,12 @@ void RegisterUriScheme(const std::string& dllPath) {
     };
 
     const bool ok =
-        writeKey("Software\\Classes\\digibyte", nullptr, "URL:DigiByte") &&
-        writeKey("Software\\Classes\\digibyte", "URL Protocol", "") &&
-        writeKey("Software\\Classes\\digibyte\\shell\\open\\command", nullptr, command);
+        writeKey("Software\\Classes\\bst", nullptr, "URL:BetterSteamTools") &&
+        writeKey("Software\\Classes\\bst", "URL Protocol", "") &&
+        writeKey("Software\\Classes\\bst\\shell\\open\\command", nullptr, command);
 
-    if (ok) LOG_INFO("TokeerBridge: registered digibyte:// scheme -> {}", command);
-    else    LOG_WARN("TokeerBridge: failed to register digibyte:// scheme");
+    if (ok) LOG_INFO("TokeerBridge: registered bst:// scheme -> {}", command);
+    else    LOG_WARN("TokeerBridge: failed to register bst:// scheme");
 }
 
 } // namespace TokeerBridge
