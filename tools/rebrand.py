@@ -158,7 +158,8 @@ def rebrand_all(base_dir="."):
     updater_cpp = os.path.join(base_dir, "src", "Utils", "Update", "AppUpdater.cpp")
     if os.path.exists(updater_cpp):
         replace_in_file(updater_cpp, [
-            (r'CheckResult Check\(\)\s*\{.*?return r;\s*\}', 'CheckResult Check()\n{\n    CheckResult r;\n    r.oldVersion = OPENSTEAMTOOL_VERSION;\n    r.updateAvailable = false;\n    return r;\n}'),
+            (r'CheckResult Check\(\)\s*\{[\s\S]*?r\.updateAvailable = true;\s*return r;\s*\}', 
+             'CheckResult Check()\n{\n    CheckResult r;\n    r.oldVersion = OPENSTEAMTOOL_VERSION;\n    r.updateAvailable = false;\n    return r;\n}'),
         ])
         
     mirror_cpp = os.path.join(base_dir, "src", "Utils", "SteamMetadata", "Mirror.cpp")

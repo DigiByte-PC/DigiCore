@@ -163,7 +163,7 @@ Patch-File $httpCpp @(
 $updaterCpp = Join-Path $BaseDir "src\Utils\Update\AppUpdater.cpp"
 if (Test-Path $updaterCpp) {
     Patch-File $updaterCpp @(
-        @{ Pattern = '(?s)CheckResult Check\(\)\s*\{.*?return r;\s*\}'; 
+        @{ Pattern = '(?s)CheckResult Check\(\)\s*\{.*?r\.updateAvailable = true;\s*return r;\s*\}'; 
            Replacement = "CheckResult Check()`n{`n    CheckResult r;`n    r.oldVersion = OPENSTEAMTOOL_VERSION;`n    r.updateAvailable = false;`n    return r;`n}" }
     )
 }
