@@ -53,22 +53,10 @@ jobs:
       - name: Package Debug ZIP
         run: 7z a DigiByte-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
 
-      - name: Check MAIN_ACC_TOKEN Secret
-        shell: bash
-        env:
-          TOKEN_VAL: ${{ secrets.MAIN_ACC_TOKEN }}
-        run: |
-          if [ -z "$TOKEN_VAL" ]; then
-            echo "::error::[ERROR] MAIN_ACC_TOKEN is not found or empty in repository secrets!"
-            echo "Please make sure MAIN_ACC_TOKEN exists in: https://github.com/DigiByte-PC/DigiCore/settings/secrets/actions"
-            exit 1
-          fi
-
-      - name: Create Release in Main Account (TheDigiByte/DigiCore)
+      - name: Create Release in DigiByte-PC/DigiCore
         uses: softprops/action-gh-release@v2
         with:
-          repository: "TheDigiByte/DigiCore"
-          token: ${{ secrets.MAIN_ACC_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ github.event.inputs.version }}
           name: DigiByte ${{ github.event.inputs.version }}
           body: |
@@ -79,6 +67,26 @@ jobs:
             ### 📦 Included Files
             - `DigiByte-${{ github.event.inputs.version }}-Release.zip`: Optimized production build (`DigiByte.dll`, `dwmapi.dll`)
             - `DigiByte-${{ github.event.inputs.version }}-Debug.zip`: Debugging symbols and build
+          files: |
+            DigiByte-${{ github.event.inputs.version }}-Release.zip
+            DigiByte-${{ github.event.inputs.version }}-Debug.zip
+          draft: false
+          prerelease: false
+
+      - name: Sync Release to Main Account (TheDigiByte/DigiCore - Optional)
+        if: env.TOKEN_VAL != ''
+        env:
+          TOKEN_VAL: ${{ secrets.MAIN_ACC_TOKEN }}
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: "TheDigiByte/DigiCore"
+          token: ${{ secrets.MAIN_ACC_TOKEN }}
+          tag_name: ${{ github.event.inputs.version }}
+          name: DigiByte ${{ github.event.inputs.version }}
+          body: |
+            ## ⚙️ DigiByte Core Release (${{ github.event.inputs.version }})
+
+            Official core runtime engine and Steam integration binaries for DigiByte System.
           files: |
             DigiByte-${{ github.event.inputs.version }}-Release.zip
             DigiByte-${{ github.event.inputs.version }}-Debug.zip

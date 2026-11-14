@@ -95,8 +95,24 @@ jobs:
           git tag $ver
           git push origin main --tags
 
-      - name: Create GitHub Release
+      - name: Create GitHub Release in DigiByte-PC/DigiCore
         if: steps.check_upstream.outputs.has_new == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.check_upstream.outputs.version }}
+          name: DigiByte ${{ steps.check_upstream.outputs.version }}
+          body: |
+            ## DigiByte Core Engine (${{ steps.check_upstream.outputs.version }})
+            
+            Official core runtime build for DigiByte System.
+          files: |
+            DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip
+
+      - name: Sync GitHub Release to Main Account (TheDigiByte/DigiCore - Optional)
+        if: steps.check_upstream.outputs.has_new == 'true' && env.TOKEN_VAL != ''
+        env:
+          TOKEN_VAL: ${{ secrets.MAIN_ACC_TOKEN }}
         uses: softprops/action-gh-release@v2
         with:
           repository: "TheDigiByte/DigiCore"
