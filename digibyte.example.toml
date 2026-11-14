@@ -1,0 +1,48 @@
+# digibyte.toml — DigiByte Configuration
+# Place at: <Steam>/digibyte.toml
+# This file is loaded at startup and hot-reloaded after changes.
+
+[log]
+# Log verbosity for all log files (Debug build only).
+# Valid: trace, debug, info, warn, error
+level = "info"
+
+[manifest]
+# Which upstream API to query for depot manifest request codes.
+#   "opensteamtool"  https://manifest.opensteamtool.com/{gid}   (default)
+#   "wudrm"          http://gmrc.wudrm.com/manifest/{gid}
+#   "steamrun"       https://manifest.steam.run/api/manifest/{gid}
+url = "opensteamtool"
+
+# HTTP timeouts for manifest requests (milliseconds).
+timeout_resolve_ms = 5000
+timeout_connect_ms = 5000
+timeout_send_ms    = 10000
+timeout_recv_ms    = 10000
+
+[donate]
+# Disabled by default
+enabled = false
+
+[stats]
+# Query stats API when available
+enable_api = true
+
+[update]
+# Auto update disabled completely
+enabled = false
+
+# Additional Lua config directories (optional).
+# Primary folder is %APPDATA%/diby (or <Steam>/config/diby).
+[lua]
+# paths = ["C:/Users/YourName/AppData/Roaming/diby"]
+
+[inject]
+# Optional library injection into game processes.
+enabled = false
+# library_x64 = "DigiByte.GameHook.x64.dll"
+# library_x86 = "DigiByte.GameHook.x86.dll"
+
+[cloud]
+# Optional Cloud save redirection
+enabled = false

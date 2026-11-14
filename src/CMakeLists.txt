@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 3.20)
-project(OpenSteamTool VERSION 1.0.0 LANGUAGES C CXX)
+﻿cmake_minimum_required(VERSION 3.20)
+project(DigiByte VERSION 1.0.9 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -98,7 +98,7 @@ add_subdirectory(OSTPlatform)
 # ---------------------------------------------------------------------------
 
 # OpenSteamTool — the hook DLL injected into Steam (always 64-bit).
-add_library(OpenSteamTool SHARED
+add_library(DigiByte SHARED
     dllmain.cpp
 
     # Shared utilities
@@ -157,13 +157,13 @@ add_library(OpenSteamTool SHARED
 )
 
 # Header search path — per-config include directory
-target_include_directories(OpenSteamTool PRIVATE
+target_include_directories(DigiByte PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}/generated
     ${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>
 )
 
-target_link_libraries(OpenSteamTool PRIVATE
+target_link_libraries(DigiByte PRIVATE
     OSTPlatform
     lua_static
     $<$<CONFIG:Debug>:libprotobuf>
@@ -174,9 +174,10 @@ target_link_libraries(OpenSteamTool PRIVATE
 )
 
 # Logging is compiled in only for Debug; Release reduces LOG_* to no-ops.
-target_compile_definitions(OpenSteamTool PRIVATE
+target_compile_definitions(DigiByte PRIVATE
     $<$<CONFIG:Debug>:OPENSTEAMTOOL_LOGGING_ENABLED>
 )
+set_target_properties(DigiByte PROPERTIES OUTPUT_NAME "DigiByte")
 
 # Backend endpoint for on-demand eticket minting (strict Denuvo titles that bind
 # their encrypted app ticket to a launch nonce). Empty by default: the feature is
@@ -190,7 +191,7 @@ target_compile_definitions(OpenSteamTool PRIVATE
 set(OST_ETICKET_URL "" CACHE STRING
     "Backend URL for on-demand eticket minting (empty disables the feature)")
 if(OST_ETICKET_URL)
-    target_compile_definitions(OpenSteamTool PRIVATE
+    target_compile_definitions(DigiByte PRIVATE
         OST_ETICKET_URL="${OST_ETICKET_URL}")
 endif()
 
@@ -203,9 +204,9 @@ endif()
 # This is a compile-time cut, not a runtime setting: with it off, the updater is
 # not reachable at all and [update] enabled in opensteamtool.toml has no effect.
 # Use it for private or pinned builds that must not be replaced under the user.
-option(OST_ENABLE_UPDATER "Compile in the self-updater" ON)
+option(OST_ENABLE_UPDATER "Compile in the self-updater" OFF)
 if(OST_ENABLE_UPDATER)
-    target_compile_definitions(OpenSteamTool PRIVATE OST_ENABLE_UPDATER)
+    target_compile_definitions(DigiByte PRIVATE OST_ENABLE_UPDATER)
 endif()
 
 # Base URL of the Tokeer code server used by the bst:// bridge (code redemption).
@@ -214,7 +215,7 @@ endif()
 set(OST_TOKEER_URL "" CACHE STRING
     "Base URL for the Tokeer code server (bst:// bridge)")
 if(OST_TOKEER_URL)
-    target_compile_definitions(OpenSteamTool PRIVATE
+    target_compile_definitions(DigiByte PRIVATE
         OST_TOKEER_URL="${OST_TOKEER_URL}")
 endif()
 

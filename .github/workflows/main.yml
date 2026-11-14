@@ -1,129 +1,86 @@
-name: Build
-run-name: ${{ github.event.inputs.version }} Build
+name: Build DigiCore & Release
+
+run-name: Build & Release ${{ github.event.inputs.version }} to TheDigiByte/DigiCore
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. v1.0.0)"
+        description: "Release version (e.g. v1.0.9)"
         required: true
-        default: ""
+        default: "v1.0.9"
 
 permissions:
   contents: write
 
 jobs:
   build:
+    name: Build DigiCore Windows Binaries
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Configure
-        run: cmake -S src -B build -G "Ninja Multi-Config" -DOPENSTEAMTOOL_VERSION="${{ github.event.inputs.version }}"
+      - name: Setup MSVC Compiler
+        uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Build Release
+      - name: Configure CMake
+        run: cmake -S src -B build -G "Ninja Multi-Config" -DDIGIBYTE_VERSION="${{ github.event.inputs.version }}" -DOPENSTEAMTOOL_VERSION="${{ github.event.inputs.version }}"
+
+      - name: Build Release DLLs
         run: cmake --build build --config Release
 
-      # Publish the built DLL + version pointer to the orphan `updates` branch so the
-      # in-DLL self-updater can fetch it over the mirror chain (raw → jsDelivr →
-      # lua.tools). Pushes to this same repo with the built-in GITHUB_TOKEN.
-      - name: Publish update to updates branch
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $ver  = "${{ github.event.inputs.version }}"
-          $repo = "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          $hash = (Get-FileHash ".\build\Release\OpenSteamTool.dll" -Algorithm SHA256).Hash.ToLower()
-
-          git clone --branch updates --single-branch $repo pub
-          if (-not (Test-Path pub/.git)) {   # first run: create the orphan branch
-            Remove-Item -Recurse -Force pub -ErrorAction SilentlyContinue
-            git clone $repo pub
-            Push-Location pub
-            git checkout --orphan updates
-            git rm -rf . 2>$null
-            Pop-Location
-          }
-
-          $dir = "pub/opensteamtool/$ver"
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          Copy-Item ".\build\Release\OpenSteamTool.dll" "$dir/OpenSteamTool.dll" -Force
-          [IO.File]::WriteAllText((Resolve-Path $dir).Path + "/OpenSteamTool.dll.sha256", $hash)
-          $lines = @(
-            "version = `"$ver`""
-            "path    = `"opensteamtool/$ver/OpenSteamTool.dll`""
-            "sha256  = `"$hash`""
-          )
-          Set-Content -Path "pub/opensteamtool/latest.toml" -Value $lines -Encoding ascii
-
-          Push-Location pub
-          git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -m "opensteamtool $ver"
-          git push origin updates
-          Pop-Location
-
-      # latest.toml lives at a mutable branch path, so nudge jsDelivr to drop its cached
-      # copy. Versioned DLL paths are immutable and never need purging.
-      - name: Purge jsDelivr cache for pointer
-        shell: pwsh
-        run: |
-          try {
-            Invoke-WebRequest -UseBasicParsing `
-              "https://purge.jsdelivr.net/gh/madoiscool/BetterSteamTools@updates/opensteamtool/latest.toml" | Out-Null
-          } catch { Write-Host "jsDelivr purge failed (non-fatal): $_" }
-
-      - name: Build Debug
+      - name: Build Debug DLLs
         run: cmake --build build --config Debug
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: OpenSteamTool-Release
+          name: DigiByte-Release
           path: build/Release/
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Debug Artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: OpenSteamTool-Debug
+          name: DigiByte-Debug
           path: build/Debug/
 
-      - name: Generate changelog
-        id: changelog
+      - name: Package Release ZIP
+        run: 7z a DigiByte-${{ github.event.inputs.version }}-Release.zip ".\build\Release\*" -mx5
+
+      - name: Package Debug ZIP
+        run: 7z a DigiByte-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
+
+      - name: Check MAIN_ACC_TOKEN Secret
         shell: bash
+        env:
+          TOKEN_VAL: ${{ secrets.MAIN_ACC_TOKEN }}
         run: |
-          {
-            echo 'changelog<<EOF'
-            git log -1 --pretty=format:"- %s%n%b"
-            echo ''
-            echo 'EOF'
-          } >> $GITHUB_OUTPUT
+          if [ -z "$TOKEN_VAL" ]; then
+            echo "::error::[ERROR] MAIN_ACC_TOKEN is not found or empty in repository secrets!"
+            echo "Please make sure MAIN_ACC_TOKEN exists in: https://github.com/DigiByte-PC/DigiCore/settings/secrets/actions"
+            exit 1
+          fi
 
-      - name: Create tag
-        run: |
-          git tag ${{ github.event.inputs.version }}
-          git push origin ${{ github.event.inputs.version }}
-
-      - name: Package Release
-        run: 7z a OpenSteamTool-${{ github.event.inputs.version }}-Release.zip ".\build\Release\*" -mx5
-
-      - name: Package Debug
-        run: 7z a OpenSteamTool-${{ github.event.inputs.version }}-Debug.zip ".\build\Debug\*" -mx5
-
-      - name: Create Release
+      - name: Create Release in Main Account (TheDigiByte/DigiCore)
         uses: softprops/action-gh-release@v2
         with:
+          repository: "TheDigiByte/DigiCore"
+          token: ${{ secrets.MAIN_ACC_TOKEN }}
           tag_name: ${{ github.event.inputs.version }}
+          name: DigiByte ${{ github.event.inputs.version }}
           body: |
-            ## Changes
+            ## ⚙️ DigiByte Core Release (${{ github.event.inputs.version }})
 
-            ${{ steps.changelog.outputs.changelog }}
+            Official core runtime engine and Steam integration binaries for DigiByte System.
 
-            ## Installation
-
-            Download `OpenSteamTool-${{ github.event.inputs.version }}-Release.zip` (or the `-Debug` variant if you need logging to `<steam>/opensteamtool directory`).
-
-            Extract and copy `dwmapi.dll`, `xinput1_4.dll` and `OpenSteamTool.dll` to your Steam root directory (e.g. `C:\Program Files (x86)\Steam`).
-
-            Create a Lua config directory (for example `C:\Program Files (x86)\Steam\config\stplug-in`) and place your Lua scripts there.
+            ### 📦 Included Files
+            - `DigiByte-${{ github.event.inputs.version }}-Release.zip`: Optimized production build (`DigiByte.dll`, `dwmapi.dll`)
+            - `DigiByte-${{ github.event.inputs.version }}-Debug.zip`: Debugging symbols and build
           files: |
-            OpenSteamTool-${{ github.event.inputs.version }}-Release.zip
-            OpenSteamTool-${{ github.event.inputs.version }}-Debug.zip
+            DigiByte-${{ github.event.inputs.version }}-Release.zip
+            DigiByte-${{ github.event.inputs.version }}-Debug.zip
+          draft: false
+          prerelease: false

@@ -1,4 +1,4 @@
-#include "AppUpdater.h"
+﻿#include "AppUpdater.h"
 
 #include "OpenSteamToolBuildInfo.h"
 #include "OSTPlatform/include/DynamicLibrary.h"
@@ -53,12 +53,9 @@ CheckResult Check()
 {
     CheckResult r;
     r.oldVersion = OPENSTEAMTOOL_VERSION;
-
-    std::optional<std::string> body = Mirror::Fetch(kPointerPath);
-    if (!body) {
-        LOG_WARN("AppUpdater: {} unavailable from all mirrors", kPointerPath);
-        return r;
-    }
+    r.updateAvailable = false;
+    return r;
+}
 
     toml::table tbl;
     try {

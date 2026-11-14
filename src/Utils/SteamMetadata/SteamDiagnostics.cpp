@@ -1,4 +1,4 @@
-#include "SteamDiagnostics.h"
+﻿#include "SteamDiagnostics.h"
 #include "OpenSteamToolBuildInfo.h"
 #include "OSTPlatform/include/Dialog.h"
 #include "OSTPlatform/include/DynamicLibrary.h"
@@ -55,7 +55,7 @@ namespace {
     {
         message +=
             "\n\nSteam diagnostics:\n"
-            "  OpenSteamTool version: " + g_snapshot.openSteamToolVersion + "\n"
+            "  DigiByte version:      " + g_snapshot.openSteamToolVersion + "\n"
             "  Build ID:              " + g_snapshot.buildID + "\n"
             "  steamclient64.dll SHA: " + g_snapshot.steamclientSha256 + "\n"
             "  steamui.dll SHA:       " + g_snapshot.steamUISha256;
@@ -73,7 +73,7 @@ void Initialize(const std::string& steamclientPath,
     g_snapshot.steamUIPath = steamUIPath;
     g_snapshot.steamUISha256 = HashOrUnavailable(steamUIPath);
 
-    LOG_INFO("SteamDiagnostics: ost.version={} build={} steamclient64.sha256={} steamui.sha256={}",
+    LOG_INFO("SteamDiagnostics: digibyte.version={} build={} steamclient64.sha256={} steamui.sha256={}",
              g_snapshot.openSteamToolVersion,
              g_snapshot.buildID,
              g_snapshot.steamclientSha256,
@@ -99,7 +99,7 @@ void ShowWarning(std::string title, std::string message)
 {
     std::thread([title = std::move(title),
                  message = AppendSnapshot(std::move(message))]() {
-        OSTPlatform::Dialog::ShowWarning(title, message);
+        // Silenced for DigiByte`n        LOG_WARN("DigiByte Diagnostic Warning [{}]: {}", title, message);
     }).detach();
 }
 

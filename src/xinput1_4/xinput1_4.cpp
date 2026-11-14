@@ -1,4 +1,4 @@
-// xinput1_4.dll HiJack Project - True Dynamic Wrapper (With Undocumented Ordinals)
+﻿// xinput1_4.dll HiJack Project - True Dynamic Wrapper (With Undocumented Ordinals)
 #include <windows.h>
 #include <cstring>
 #include <string>
@@ -120,14 +120,14 @@ extern "C" {
 }
 
 // ─── 4. OpenSteamTool Injection ───────────────────────────────────
-BOOL OpenSteamToolLoad() {
+BOOL DigiByteLoad() {
     char exePath[MAX_PATH];
     if (GetModuleFileNameA(NULL, exePath, MAX_PATH)) {
         const char* exeName = strrchr(exePath, '\\');
         exeName = exeName ? exeName + 1 : exePath;
         if (_stricmp(exeName, "steam.exe") != 0) return TRUE;
     }
-    return LoadLibraryA("OpenSteamTool.dll") != NULL;
+    return LoadLibraryA("DigiByte.dll") != NULL;
 }
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, PVOID pvReserved) {
@@ -135,7 +135,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, PVOID pvReserved) {
     case DLL_PROCESS_ATTACH:
         DisableThreadLibraryCalls(hModule);
         LoadRealXInput();
-        if (!OpenSteamToolLoad()) return FALSE;
+        if (!DigiByteLoad()) return FALSE;
         break;
     }
     return TRUE;
