@@ -30,16 +30,16 @@ bool InitializeSteamComponents()
     sprintf_s(DiversionPath,   kRuntimePathCapacity, "%s\\bin\\diversion.dll", SteamInstallPath);
     const char* appDataEnv = std::getenv("APPDATA");
     if (appDataEnv && *appDataEnv) {
-        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\diby", appDataEnv);
+        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\diby", appDataEnv);
     } else {
-        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\config\diby", SteamInstallPath);
+        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\config\\diby", SteamInstallPath);
     }
     std::error_code ec;
     std::filesystem::create_directories(LuaDir, ec);
-    sprintf_s(ConfigPath, kRuntimePathCapacity, "%s\digibyte.toml", SteamInstallPath);
+    sprintf_s(ConfigPath, kRuntimePathCapacity, "%s\\digibyte.toml", SteamInstallPath);
     if (!std::filesystem::exists(ConfigPath)) {
         char oldConfig[kRuntimePathCapacity];
-        sprintf_s(oldConfig, kRuntimePathCapacity, "%s\opensteamtool.toml", SteamInstallPath);
+        sprintf_s(oldConfig, kRuntimePathCapacity, "%s\\opensteamtool.toml", SteamInstallPath);
         if (std::filesystem::exists(oldConfig)) {
             sprintf_s(ConfigPath, kRuntimePathCapacity, "%s", oldConfig);
         }
@@ -90,9 +90,9 @@ static uint32_t InitThread(OSTPlatform::DynamicLibrary::ModuleHandle selfModule)
 
     std::vector<std::string> watchDirs =
         LuaConfig::MergeWatchDirs(Config::GetLuaPaths(), std::string(LuaDir));
-    std::string steamDiby = std::string(SteamInstallPath) + "\config\diby";
-    std::string steamStPlug = std::string(SteamInstallPath) + "\config\stplug-in";
-    std::string steamLua = std::string(SteamInstallPath) + "\config\lua";
+    std::string steamDiby = std::string(SteamInstallPath) + "\\config\\diby";
+    std::string steamStPlug = std::string(SteamInstallPath) + "\\config\\stplug-in";
+    std::string steamLua = std::string(SteamInstallPath) + "\\config\\lua";
     if (std::filesystem::exists(steamDiby) && steamDiby != std::string(LuaDir)) watchDirs.push_back(steamDiby);
     if (std::filesystem::exists(steamStPlug)) watchDirs.push_back(steamStPlug);
     if (std::filesystem::exists(steamLua)) watchDirs.push_back(steamLua);

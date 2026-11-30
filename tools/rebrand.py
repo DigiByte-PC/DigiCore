@@ -67,51 +67,60 @@ def rebrand_all(base_dir="."):
         with open(dllmain_path, 'r', encoding='utf-8', errors='ignore') as f:
             code = f.read()
             
-        # Patch runtime paths
-        code = re.sub(
-            r'sprintf_s\(LuaDir,.*?\);',
-            'const char* appDataEnv = std::getenv("APPDATA");\n'
-            '    if (appDataEnv && *appDataEnv) {\n'
-            '        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\\\diby", appDataEnv);\n'
-            '    } else {\n'
-            '        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\\\config\\\\diby", SteamInstallPath);\n'
-            '    }\n'
-            '    std::error_code ec;\n'
-            '    std::filesystem::create_directories(LuaDir, ec);',
-            code
-        )
-        code = re.sub(
-            r'sprintf_s\(ConfigPath,.*?opensteamtool\.toml.*?\);',
-            'sprintf_s(ConfigPath, kRuntimePathCapacity, "%s\\\\digibyte.toml", SteamInstallPath);\n'
-            '    if (!std::filesystem::exists(ConfigPath)) {\n'
-            '        char oldConfig[kRuntimePathCapacity];\n'
-            '        sprintf_s(oldConfig, kRuntimePathCapacity, "%s\\\\opensteamtool.toml", SteamInstallPath);\n'
-            '        if (std::filesystem::exists(oldConfig)) {\n'
-            '            sprintf_s(ConfigPath, kRuntimePathCapacity, "%s", oldConfig);\n'
-            '        }\n'
-            '    }',
-            code
-        )
+        # Patch runtime paths (idempotent; use lambda so re.sub does not unescape \\ in replacement)
+        if 'std::getenv("APPDATA")' not in code:
+            code = re.sub(
+                r'sprintf_s\(LuaDir,.*?\);',
+                lambda _: (
+                    'const char* appDataEnv = std::getenv("APPDATA");\n'
+                    '    if (appDataEnv && *appDataEnv) {\n'
+                    '        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\\\diby", appDataEnv);\n'
+                    '    } else {\n'
+                    '        sprintf_s(LuaDir, kRuntimePathCapacity, "%s\\\\config\\\\diby", SteamInstallPath);\n'
+                    '    }\n'
+                    '    std::error_code ec;\n'
+                    '    std::filesystem::create_directories(LuaDir, ec);'
+                ),
+                code
+            )
+        if 'digibyte.toml' not in code:
+            code = re.sub(
+                r'sprintf_s\(ConfigPath,.*?opensteamtool\.toml.*?\);',
+                lambda _: (
+                    'sprintf_s(ConfigPath, kRuntimePathCapacity, "%s\\\\digibyte.toml", SteamInstallPath);\n'
+                    '    if (!std::filesystem::exists(ConfigPath)) {\n'
+                    '        char oldConfig[kRuntimePathCapacity];\n'
+                    '        sprintf_s(oldConfig, kRuntimePathCapacity, "%s\\\\opensteamtool.toml", SteamInstallPath);\n'
+                    '        if (std::filesystem::exists(oldConfig)) {\n'
+                    '            sprintf_s(ConfigPath, kRuntimePathCapacity, "%s", oldConfig);\n'
+                    '        }\n'
+                    '    }'
+                ),
+                code
+            )
         
-        # Remove Donor and URI registration
-        code = re.sub(r'ManifestDonor::Start\(\);', '// ManifestDonor::Start();', code)
-        code = re.sub(r'TokeerBridge::RegisterUriScheme\(.*?\);', '// TokeerBridge::RegisterUriScheme(...);', code)
+        # Remove Donor and URI registration (idempotent)
+        code = re.sub(r'(?<!// )ManifestDonor::Start\(\);', '// ManifestDonor::Start();', code)
+        code = re.sub(r'(?<!// )TokeerBridge::RegisterUriScheme\(.*?\);', '// TokeerBridge::RegisterUriScheme(...);', code)
         
         # Remove Updater call
         code = re.sub(r'#ifdef OST_ENABLE_UPDATER.*?#endif', '', code, flags=re.DOTALL)
         
-        # Add fallback watch dirs
-        code = re.sub(
-            r'LuaConfig::MergeWatchDirs\(Config::GetLuaPaths\(\), std::string\(LuaDir\)\);',
-            'LuaConfig::MergeWatchDirs(Config::GetLuaPaths(), std::string(LuaDir));\n'
-            '    std::string steamDiby = std::string(SteamInstallPath) + "\\\\config\\\\diby";\n'
-            '    std::string steamStPlug = std::string(SteamInstallPath) + "\\\\config\\\\stplug-in";\n'
-            '    std::string steamLua = std::string(SteamInstallPath) + "\\\\config\\\\lua";\n'
-            '    if (std::filesystem::exists(steamDiby) && steamDiby != std::string(LuaDir)) watchDirs.push_back(steamDiby);\n'
-            '    if (std::filesystem::exists(steamStPlug)) watchDirs.push_back(steamStPlug);\n'
-            '    if (std::filesystem::exists(steamLua)) watchDirs.push_back(steamLua);',
-            code
-        )
+        # Add fallback watch dirs (idempotent)
+        if 'steamDiby' not in code:
+            code = re.sub(
+                r'LuaConfig::MergeWatchDirs\(Config::GetLuaPaths\(\), std::string\(LuaDir\)\);',
+                lambda _: (
+                    'LuaConfig::MergeWatchDirs(Config::GetLuaPaths(), std::string(LuaDir));\n'
+                    '    std::string steamDiby = std::string(SteamInstallPath) + "\\\\config\\\\diby";\n'
+                    '    std::string steamStPlug = std::string(SteamInstallPath) + "\\\\config\\\\stplug-in";\n'
+                    '    std::string steamLua = std::string(SteamInstallPath) + "\\\\config\\\\lua";\n'
+                    '    if (std::filesystem::exists(steamDiby) && steamDiby != std::string(LuaDir)) watchDirs.push_back(steamDiby);\n'
+                    '    if (std::filesystem::exists(steamStPlug)) watchDirs.push_back(steamStPlug);\n'
+                    '    if (std::filesystem::exists(steamLua)) watchDirs.push_back(steamLua);'
+                ),
+                code
+            )
         code = code.replace("OpenSteamTool init", "DigiByte init")
         
         with open(dllmain_path, 'w', encoding='utf-8') as f:
@@ -165,7 +174,7 @@ def rebrand_all(base_dir="."):
     mirror_cpp = os.path.join(base_dir, "src", "Utils", "SteamMetadata", "Mirror.cpp")
     if os.path.exists(mirror_cpp):
         replace_in_file(mirror_cpp, [
-            (r'std::optional<std::string> Fetch\(std::string_view relPath\)\s*\{.*?return std::nullopt;\s*\}', 
+            (r'(?s)std::optional<std::string> Fetch\(std::string_view relPath\)\s*\{.*?return std::nullopt;\s*\}', 
              'std::optional<std::string> Fetch(std::string_view relPath)\n{\n    return std::nullopt;\n}'),
         ])
 
