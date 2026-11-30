@@ -1,4 +1,4 @@
-﻿#include "include/Http.h"
+#include "include/Http.h"
 
 #include "include/Encoding.h"
 #include "include/Log.h"

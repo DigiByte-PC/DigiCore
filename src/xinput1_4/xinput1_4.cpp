@@ -1,4 +1,4 @@
-﻿// xinput1_4.dll HiJack Project - True Dynamic Wrapper (With Undocumented Ordinals)
+// xinput1_4.dll HiJack Project - True Dynamic Wrapper (With Undocumented Ordinals)
 #include <windows.h>
 #include <cstring>
 #include <string>

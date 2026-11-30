@@ -1,4 +1,4 @@
-﻿#include "include/Dialog.h"
+#include "include/Dialog.h"
 
 #include <windows.h>
 

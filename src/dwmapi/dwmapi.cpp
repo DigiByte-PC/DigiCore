@@ -1,4 +1,4 @@
-﻿// dwmapi.dll HiJack Project
+// dwmapi.dll HiJack Project
 
 #include <windows.h>
 #include <cstring>

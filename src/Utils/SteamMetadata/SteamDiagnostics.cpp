@@ -1,4 +1,4 @@
-﻿#include "SteamDiagnostics.h"
+#include "SteamDiagnostics.h"
 #include "OpenSteamToolBuildInfo.h"
 #include "OSTPlatform/include/Dialog.h"
 #include "OSTPlatform/include/DynamicLibrary.h"
@@ -99,7 +99,8 @@ void ShowWarning(std::string title, std::string message)
 {
     std::thread([title = std::move(title),
                  message = AppendSnapshot(std::move(message))]() {
-        // Silenced for DigiByte`n        LOG_WARN("DigiByte Diagnostic Warning [{}]: {}", title, message);
+        // Silenced for DigiByte
+        LOG_WARN("DigiByte Diagnostic Warning [{}]: {}", title, message);
     }).detach();
 }
 

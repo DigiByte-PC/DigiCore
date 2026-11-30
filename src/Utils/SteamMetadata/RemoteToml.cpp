@@ -1,4 +1,4 @@
-﻿#include "RemoteToml.h"
+#include "RemoteToml.h"
 #include "OSTPlatform/include/Http.h"
 #include "Utils/Config/Config.h"
 #include "Utils/Logging/Log.h"

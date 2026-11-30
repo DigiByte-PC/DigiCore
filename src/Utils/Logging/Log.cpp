@@ -1,4 +1,4 @@
-﻿#include "Log.h"
+#include "Log.h"
 
 #ifdef OPENSTEAMTOOL_LOGGING_ENABLED
 
