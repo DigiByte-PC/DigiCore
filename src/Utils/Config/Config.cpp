@@ -11,7 +11,7 @@ namespace Config {
 namespace {
 
     struct Snapshot {
-        std::string manifestProvider = "wudrm";
+        std::string manifestProvider = "opensteamtool";
         ManifestTimeouts manifestTimeouts;
         LogLevel logLevel = LogLevel::Debug;
         std::string logDir;
