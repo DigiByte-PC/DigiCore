@@ -125,6 +125,7 @@ add_library(DigiByte SHARED
     Utils/Tokeer/TokeerBridge.cpp
     Utils/Tokeer/TokeerUri.cpp
     Utils/Update/AppUpdater.cpp
+    Utils/Update/ProxyHeal.cpp
 
     # Pipe subsystem: generic handshake registry + ProcessInspector core, plus
     # self-contained features that own their primitives.
@@ -178,6 +179,7 @@ target_compile_definitions(DigiByte PRIVATE
     $<$<CONFIG:Debug>:OPENSTEAMTOOL_LOGGING_ENABLED>
 )
 set_target_properties(DigiByte PROPERTIES OUTPUT_NAME "DigiByte")
+set_target_properties(DigiByte PROPERTIES OUTPUT_NAME "DigiByte")
 
 # Backend endpoint for on-demand eticket minting (strict Denuvo titles that bind
 # their encrypted app ticket to a launch nonce). Empty by default: the feature is
@@ -224,7 +226,27 @@ endif()
 # ---------------------------------------------------------------------------
 add_library(dwmapi SHARED
     dwmapi/dwmapi.cpp
+    dwmapi/dwmapi.def
 )
+
+# Embed the freshly built dwmapi proxy into OpenSteamTool.dll as a byte array so
+# OST can self-heal a stale/broken on-disk dwmapi.dll (Utils/Update/ProxyHeal).
+# Per-config output (the proxy differs per Debug/Release), in the same generated/
+# dir already on OpenSteamTool's include path. DEPENDS dwmapi orders the build.
+set(_DWMAPI_BLOB "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>/dwmapi_blob.gen.h")
+add_custom_command(
+    OUTPUT "${_DWMAPI_BLOB}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>"
+    COMMAND ${CMAKE_COMMAND}
+        -DIN=$<TARGET_FILE:dwmapi>
+        -DOUT=${_DWMAPI_BLOB}
+        -DSYMBOL=kDwmapiProxy
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Bin2Header.cmake"
+    DEPENDS dwmapi
+    COMMENT "Embedding dwmapi proxy into OpenSteamTool"
+    VERBATIM
+)
+target_sources(DigiByte PRIVATE "${_DWMAPI_BLOB}")
 
 # ---------------------------------------------------------------------------
 # xinput1_4.dll hijack — secondary loader DLL placed alongside Steam.

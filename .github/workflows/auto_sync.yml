@@ -4,9 +4,18 @@ on:
   schedule:
     - cron: '0 4 * * *' # Run daily at 04:00 UTC
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if the upstream version is already tagged"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
+
+concurrency:
+  group: auto-sync
+  cancel-in-progress: false
 
 jobs:
   check-and-build:
@@ -23,14 +32,33 @@ jobs:
         id: check_upstream
         shell: pwsh
         run: |
-          $upstreamApi = "https://api.github.com/repos/madoiscool/BetterSteamTools/releases/latest"
+          $UPSTREAM = "https://github.com/madoiscool/BetterSteamTools.git"
+          $latestTag = ""
+
+          # 1. Published release (canonical, matches what the upstream README tells users to run).
           try {
-            $resp = Invoke-RestMethod -Uri $upstreamApi -Headers @{ "User-Agent" = "DigiByte-Sync" }
+            $resp = Invoke-RestMethod -Uri "https://api.github.com/repos/madoiscool/BetterSteamTools/releases/latest" `
+                                      -Headers @{ "User-Agent" = "DigiByte-Sync" }
             $latestTag = $resp.tag_name
-            Write-Host "Latest Upstream Version: $latestTag"
+            Write-Host "Latest upstream release: $latestTag"
           } catch {
             Write-Host "Failed to query GitHub API: $_"
-            $latestTag = ""
+          }
+
+          # 2. Fallback: the tag closest to upstream main. (`git describe` on the tip,
+          #    NOT the numerically highest tag: upstream's old v1.4.x tags are still in
+          #    history but point at June-2026 code, so a version sort would pick them.)
+          if ([string]::IsNullOrWhiteSpace($latestTag)) {
+            Write-Host "No release found; falling back to git describe on upstream main"
+            $probe = Join-Path $env:RUNNER_TEMP "upstream_probe"
+            Remove-Item -Recurse -Force $probe -ErrorAction SilentlyContinue
+            git clone --depth 1 --filter=blob:none --no-checkout $UPSTREAM $probe 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              $d = git -C $probe describe --tags --abbrev=0 2>$null
+              if ($LASTEXITCODE -eq 0 -and $d) { $latestTag = $d.Trim() }
+            }
+            Remove-Item -Recurse -Force $probe -ErrorAction SilentlyContinue
+            Write-Host "Tag from upstream main: $latestTag"
           }
 
           if ([string]::IsNullOrWhiteSpace($latestTag)) {
@@ -39,11 +67,12 @@ jobs:
             exit 0
           }
 
-          # Check if tag already exists in our repo
           $tagExists = git tag -l $latestTag
-          if ($tagExists) {
+          $force = "${{ github.event.inputs.force }}"
+          if ($tagExists -and $force -ne 'true') {
             Write-Host "Version $latestTag is already built and up-to-date in DigiByte."
             echo "has_new=false" >> $env:GITHUB_OUTPUT
+            echo "version=$latestTag" >> $env:GITHUB_OUTPUT
           } else {
             Write-Host "Found NEW upstream version: $latestTag! Proceeding to auto-sync..."
             echo "has_new=true" >> $env:GITHUB_OUTPUT
@@ -56,14 +85,24 @@ jobs:
         run: |
           $ver = "${{ steps.check_upstream.outputs.version }}"
           Write-Host "Fetching upstream version $ver ..."
-          
-          # Clone upstream code to temporary folder
-          git clone --recurse-submodules --branch $ver https://github.com/madoiscool/BetterSteamTools.git upstream_temp
-          
-          # Copy src files over
-          Copy-Item -Path "upstream_temp/src/*" -Destination "src/" -Recurse -Force
+
+          # Clone a clean upstream tree. Never `git pull` into our own tree: our src/ is
+          # already rebranded, so a pull would conflict.
+          git clone --depth 1 --branch $ver https://github.com/madoiscool/BetterSteamTools.git upstream_temp
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::Could not clone upstream $ver"
+            exit 1
+          }
+
+          # Replace src/ wholesale (a file-by-file copy leaves deleted/renamed upstream
+          # files behind and has bitten us before) and refresh the first-party tools.
+          # tools/rebrand.py and tools/rebrand.ps1 are ours and stay put.
+          Remove-Item -Recurse -Force src
+          Copy-Item -Path "upstream_temp/src" -Destination "src" -Recurse -Force
+          Copy-Item -Path "upstream_temp/tools/*" -Destination "tools/" -Recurse -Force
+          Copy-Item -Path "upstream_temp/LICENSE" -Destination "LICENSE" -Force -ErrorAction SilentlyContinue
           Remove-Item -Recurse -Force upstream_temp
-          
+
           # Run Rebrander Script
           python tools/rebrand.py .
 
@@ -79,9 +118,17 @@ jobs:
         if: steps.check_upstream.outputs.has_new == 'true'
         run: cmake --build build --config Release
 
+      - name: Build Debug
+        if: steps.check_upstream.outputs.has_new == 'true'
+        run: cmake --build build --config Debug
+
       - name: Package Release
         if: steps.check_upstream.outputs.has_new == 'true'
-        run: 7z a DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip ".\build\Release\*" -mx5
+        run: 7z a DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip ".\build\Release\*.dll" -mx5
+
+      - name: Package Debug
+        if: steps.check_upstream.outputs.has_new == 'true'
+        run: 7z a DigiByte-${{ steps.check_upstream.outputs.version }}-Debug.zip ".\build\Debug\*.dll" -mx5
 
       - name: Commit & Tag Updated Source
         if: steps.check_upstream.outputs.has_new == 'true'
@@ -91,7 +138,7 @@ jobs:
           git config user.name "DigiByte Bot"
           git config user.email "bot@thedigibyte.local"
           git add -A
-          git commit -m "chore(core): update core runtime $ver"
+          git commit -m "chore(core): update core runtime $ver" -m "Auto-synced from madoiscool/BetterSteamTools@$ver and rebranded by tools/rebrand.py."
           git tag $ver
           git push origin main --tags
 
@@ -104,10 +151,11 @@ jobs:
           name: DigiByte ${{ steps.check_upstream.outputs.version }}
           body: |
             ## DigiByte Core Engine (${{ steps.check_upstream.outputs.version }})
-            
+
             Official core runtime build for DigiByte System.
           files: |
             DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip
+            DigiByte-${{ steps.check_upstream.outputs.version }}-Debug.zip
 
       - name: Sync GitHub Release to Main Account (TheDigiByte/DigiCore - Optional)
         if: steps.check_upstream.outputs.has_new == 'true' && env.TOKEN_VAL != ''
@@ -121,7 +169,8 @@ jobs:
           name: DigiByte ${{ steps.check_upstream.outputs.version }}
           body: |
             ## DigiByte Core Engine (${{ steps.check_upstream.outputs.version }})
-            
+
             Official core runtime build for DigiByte System.
           files: |
             DigiByte-${{ steps.check_upstream.outputs.version }}-Release.zip
+            DigiByte-${{ steps.check_upstream.outputs.version }}-Debug.zip
