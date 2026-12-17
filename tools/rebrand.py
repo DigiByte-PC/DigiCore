@@ -152,34 +152,20 @@ def rebrand_all(base_dir="."):
         print(f"[+] Successfully patched: {dllmain_path}")
 
     # 4. Config.cpp & Config.h
-    #    manifest.url default moves from "opensteamtool" to "wudrm": the
-    #    opensteamtool.com manifest service answers HTTP 403 (Cloudflare block) to
-    #    a growing share of users, which shows up as Steam's "Invalid content
-    #    configuration" / "Failed to get manifest request code, Access Denied".
-    #    wudrm answers normally. The fallback string must stay a REAL provider name
-    #    (see kProviders in ManifestClient.cpp); renaming it to "digibyte" silently
-    #    failed SetProvider and left the previous provider active.
+    #    The manifest provider default STAYS "opensteamtool" (upstream default, per
+    #    owner's choice). Only the fallback string is patched: the rebrander used to
+    #    rename it to "digibyte", which is not in kProviders (see ManifestClient.cpp),
+    #    so SetProvider failed silently and left the previous provider active.
+    #    "wudrm" is a real provider name, so the fallback actually switches.
     config_cpp = os.path.join(base_dir, "src", "Utils", "Config", "Config.cpp")
     replace_in_file(config_cpp, [
         (r'bool updateEnabled = true;', 'bool updateEnabled = false;'),
-        (r'std::string manifestProvider = "opensteamtool";',
-         'std::string manifestProvider = "wudrm";'),
         (r'ManifestClient::SetProvider\("opensteamtool"\)',
          'ManifestClient::SetProvider("wudrm")'),
     ])
 
-    # Example config ships to users: its default must match, or copying it
-    # verbatim puts the blocked provider back. Byte-level edit: the file is
-    # cp1252 (one 0x97 dash), so it must not be rewritten as UTF-8.
-    example_toml = os.path.join(base_dir, "digibyte.example.toml")
-    if os.path.exists(example_toml):
-        with open(example_toml, 'rb') as f:
-            raw = f.read()
-        patched = raw.replace(b'url = "opensteamtool"', b'url = "wudrm"')
-        if patched != raw:
-            with open(example_toml, 'wb') as f:
-                f.write(patched)
-            print(f"[+] Successfully patched: {example_toml}")
+    # digibyte.example.toml already ships url = "opensteamtool" (upstream value,
+    # matching the default) - no edit needed.
 
     config_h = os.path.join(base_dir, "src", "Utils", "Config", "Config.h")
     replace_in_file(config_h, [
