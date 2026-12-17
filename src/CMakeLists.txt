@@ -179,7 +179,6 @@ target_compile_definitions(DigiByte PRIVATE
     $<$<CONFIG:Debug>:OPENSTEAMTOOL_LOGGING_ENABLED>
 )
 set_target_properties(DigiByte PROPERTIES OUTPUT_NAME "DigiByte")
-set_target_properties(DigiByte PROPERTIES OUTPUT_NAME "DigiByte")
 
 # Backend endpoint for on-demand eticket minting (strict Denuvo titles that bind
 # their encrypted app ticket to a launch nonce). Empty by default: the feature is
