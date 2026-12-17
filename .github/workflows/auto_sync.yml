@@ -138,9 +138,30 @@ jobs:
           git config user.name "DigiByte Bot"
           git config user.email "bot@thedigibyte.local"
           git add -A
-          git commit -m "chore(core): update core runtime $ver" -m "Auto-synced from madoiscool/BetterSteamTools@$ver and rebranded by tools/rebrand.py."
-          git tag $ver
-          git push origin main --tags
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(core): update core runtime $ver" -m "Auto-synced from madoiscool/BetterSteamTools@$ver and rebranded by tools/rebrand.py."
+          } else {
+            Write-Host "Rebranded source matches main; no new commit needed (reusing current commit)."
+          }
+
+          # Re-running for a version that is already tagged (force=true) must not fail
+          # here: only push the tag when it does not exist yet, otherwise keep the one
+          # already published and just fast-forward it to this fresh build.
+          $force = "${{ github.event.inputs.force }}"
+          if (git tag -l $ver) {
+            if ($force -eq 'true') {
+              Write-Host "Tag $ver already exists; moving it to this build."
+              git tag -f $ver
+              git push origin "refs/tags/$ver" --force
+            } else {
+              Write-Host "Tag $ver already exists; leaving it untouched."
+            }
+          } else {
+            git tag $ver
+            git push origin "refs/tags/$ver"
+          }
+          git push origin main
 
       - name: Create GitHub Release in DigiByte-PC/DigiCore
         if: steps.check_upstream.outputs.has_new == 'true'
