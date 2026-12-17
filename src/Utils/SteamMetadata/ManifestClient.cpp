@@ -129,8 +129,35 @@ namespace ManifestClient {
         LOG_MANIFEST_INFO("Manifest {} status={} gid={} depot={} shape={}",
                           p.name, r.status, gid, depotId, depotAware ? "app/depot/gid" : "gid-only");
 
-        if (!r.ok || r.status != 200) return false;
-        return p.parse(r.body, outCode);
+        if (r.ok && r.status == 200 && p.parse(r.body, outCode))
+            return true;
+
+        // DigiByte manifest provider fallback: a 403 from one provider
+        // (opensteamtool.com sits behind Cloudflare, which blocks whole
+        // networks) used to fail the download outright. Try the rest of
+        // the table before giving up.
+        for (const Provider& alt : kProviders) {
+            if (&alt == &p) continue;
+            char urlAlt[256];
+            const bool altDepotAware = alt.urlTemplateEx && depotId;
+            if (altDepotAware)
+                std::snprintf(urlAlt, sizeof(urlAlt), alt.urlTemplateEx, appId, depotId, gid);
+            else
+                std::snprintf(urlAlt, sizeof(urlAlt), alt.urlTemplate, gid);
+
+            auto rAlt = OSTPlatform::Http::Execute(
+                L"GET", urlAlt, nullptr, 0, nullptr,
+                timeouts.resolve, timeouts.connect, timeouts.send, timeouts.recv);
+
+            LOG_MANIFEST_INFO("Manifest fallback {} status={} gid={} depot={} shape={}",
+                              alt.name, rAlt.status, gid, depotId,
+                              altDepotAware ? "app/depot/gid" : "gid-only");
+
+            if (rAlt.ok && rAlt.status == 200 && alt.parse(rAlt.body, outCode))
+                return true;
+        }
+
+        return false;
     }
 
     // ── public ────────────────────────────────────────────────────

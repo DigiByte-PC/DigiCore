@@ -12,7 +12,7 @@ level = "info"
 #   "opensteamtool"  https://manifest.opensteamtool.com/{gid}   (default)
 #   "wudrm"          http://gmrc.wudrm.com/manifest/{gid}
 #   "steamrun"       https://manifest.steam.run/api/manifest/{gid}
-url = "opensteamtool"
+url = "wudrm"
 
 # HTTP timeouts for manifest requests (milliseconds).
 timeout_resolve_ms = 5000
