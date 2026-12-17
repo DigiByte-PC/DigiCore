@@ -169,8 +169,10 @@ def rebrand_all(base_dir="."):
     log_cpp = os.path.join(base_dir, "src", "Utils", "Logging", "Log.cpp")
     replace_in_file(log_cpp, [(r'"opensteamtool"\)', '"digibyte")')])
 
-    remote_cpp = os.path.join(base_dir, "src", "Utils", "SteamMetadata", "RemoteToml.cpp")
-    replace_in_file(remote_cpp, [(r'"opensteamtool"', '"digibyte"')])
+    # RemoteToml.cpp is deliberately NOT renamed: it holds the on-disk cache
+    # folder name. Keeping it as "opensteamtool" makes DigiByte read/write the
+    # same cache path as BetterSteamTools, so the usual "delete the
+    # opensteamtool folder" fix from upstream docs also clears DigiByte's cache.
 
     diag_cpp = os.path.join(base_dir, "src", "Utils", "SteamMetadata", "SteamDiagnostics.cpp")
     replace_in_file(diag_cpp, [
