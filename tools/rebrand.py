@@ -152,11 +152,34 @@ def rebrand_all(base_dir="."):
         print(f"[+] Successfully patched: {dllmain_path}")
 
     # 4. Config.cpp & Config.h
+    #    manifest.url default moves from "opensteamtool" to "wudrm": the
+    #    opensteamtool.com manifest service answers HTTP 403 (Cloudflare block) to
+    #    a growing share of users, which shows up as Steam's "Invalid content
+    #    configuration" / "Failed to get manifest request code, Access Denied".
+    #    wudrm answers normally. The fallback string must stay a REAL provider name
+    #    (see kProviders in ManifestClient.cpp); renaming it to "digibyte" silently
+    #    failed SetProvider and left the previous provider active.
     config_cpp = os.path.join(base_dir, "src", "Utils", "Config", "Config.cpp")
     replace_in_file(config_cpp, [
         (r'bool updateEnabled = true;', 'bool updateEnabled = false;'),
-        (r'"opensteamtool"\)', '"digibyte")'),
+        (r'std::string manifestProvider = "opensteamtool";',
+         'std::string manifestProvider = "wudrm";'),
+        (r'ManifestClient::SetProvider\("opensteamtool"\)',
+         'ManifestClient::SetProvider("wudrm")'),
     ])
+
+    # Example config ships to users: its default must match, or copying it
+    # verbatim puts the blocked provider back. Byte-level edit: the file is
+    # cp1252 (one 0x97 dash), so it must not be rewritten as UTF-8.
+    example_toml = os.path.join(base_dir, "digibyte.example.toml")
+    if os.path.exists(example_toml):
+        with open(example_toml, 'rb') as f:
+            raw = f.read()
+        patched = raw.replace(b'url = "opensteamtool"', b'url = "wudrm"')
+        if patched != raw:
+            with open(example_toml, 'wb') as f:
+                f.write(patched)
+            print(f"[+] Successfully patched: {example_toml}")
 
     config_h = os.path.join(base_dir, "src", "Utils", "Config", "Config.h")
     replace_in_file(config_h, [
@@ -181,6 +204,54 @@ def rebrand_all(base_dir="."):
         (r'OSTPlatform::Dialog::ShowWarning\(.*?\);',
          '// Silenced for DigiByte\n        LOG_WARN("DigiByte Diagnostic Warning [{}]: {}", title, message);'),
     ])
+
+    # 5b. Resilient manifest lookup: when the configured provider fails (HTTP 403
+    #     from opensteamtool.com's Cloudflare, a dead mirror, ...), fall back to the
+    #     remaining providers instead of failing the download outright.
+    manifest_cpp = os.path.join(base_dir, "src", "Utils", "SteamMetadata", "ManifestClient.cpp")
+    if os.path.exists(manifest_cpp):
+        with open(manifest_cpp, 'r', encoding='utf-8', errors='ignore', newline='') as f:
+            code = f.read()
+        if 'DigiByte manifest provider fallback' not in code:
+            code = code.replace(
+                '        if (!r.ok || r.status != 200) return false;\n'
+                '        return p.parse(r.body, outCode);\n'
+                '    }\n',
+                '        if (r.ok && r.status == 200 && p.parse(r.body, outCode))\n'
+                '            return true;\n'
+                '\n'
+                '        // DigiByte manifest provider fallback: a 403 from one provider\n'
+                '        // (opensteamtool.com sits behind Cloudflare, which blocks whole\n'
+                '        // networks) used to fail the download outright. Try the rest of\n'
+                '        // the table before giving up.\n'
+                '        for (const Provider& alt : kProviders) {\n'
+                '            if (&alt == &p) continue;\n'
+                '            char urlAlt[256];\n'
+                '            const bool altDepotAware = alt.urlTemplateEx && depotId;\n'
+                '            if (altDepotAware)\n'
+                '                std::snprintf(urlAlt, sizeof(urlAlt), alt.urlTemplateEx, appId, depotId, gid);\n'
+                '            else\n'
+                '                std::snprintf(urlAlt, sizeof(urlAlt), alt.urlTemplate, gid);\n'
+                '\n'
+                '            auto rAlt = OSTPlatform::Http::Execute(\n'
+                '                L"GET", urlAlt, nullptr, 0, nullptr,\n'
+                '                timeouts.resolve, timeouts.connect, timeouts.send, timeouts.recv);\n'
+                '\n'
+                '            LOG_MANIFEST_INFO("Manifest fallback {} status={} gid={} depot={} shape={}",\n'
+                '                              alt.name, rAlt.status, gid, depotId,\n'
+                '                              altDepotAware ? "app/depot/gid" : "gid-only");\n'
+                '\n'
+                '            if (rAlt.ok && rAlt.status == 200 && alt.parse(rAlt.body, outCode))\n'
+                '                return true;\n'
+                '        }\n'
+                '\n'
+                '        return false;\n'
+                '    }\n',
+                1,
+            )
+        with open(manifest_cpp, 'w', encoding='utf-8', newline='') as f:
+            f.write(code)
+        print(f"[+] Manifest provider fallback patched: {manifest_cpp}")
 
     dialog_cpp = os.path.join(base_dir, "src", "OSTPlatform", "Windows", "Dialog.cpp")
     replace_in_file(dialog_cpp, [
